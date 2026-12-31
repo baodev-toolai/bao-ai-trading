@@ -1,151 +1,70 @@
-# Bảo AI Trading
+# Bao AI Trading V3
 
-**Paper-first Trading Signal Processing & Decision System**  
-TradingView → Validation → Risk Analysis → Decision Engine → Paper Execution
+**AI Harness · Risk Engine · Paper Execution** for multi-asset signals (FX, metals, indices, crypto).
 
-> **Status:** `TEST / PAPER` mode only.  
-> **Live execution:** Disabled.  
-> **Broker connection:** None (Exness / MT5 / OKX live adapters are not present).
+Paper-first. No live broker orders in this repository.
 
----
-
-## Overview
-
-Bảo AI Trading is a security-conscious signal processing pipeline designed for:
-
-- Receiving TradingView webhooks
-- Normalizing and validating trading signals
-- Calculating Risk/Reward
-- Applying rule-based analysis and decision logic
-- Running **paper-only** simulation (no real capital at risk)
-
-The project consists of two largely independent layers:
-
-| Layer | Language | Purpose |
-|-------|----------|--------|
-| **Webhook Server** | Node.js + Express | Receive & process TradingView signals |
-| **Work200** | Python | Isolated paper trading core, risk controls, backtest |
-| **Frontend** | React + Vite + TypeScript | Dashboard (UI) |
-
----
-
-## Architecture (Current)
-
-```
-TradingView Alert
-       │
-       ▼
-┌─────────────────────┐
-│  Webhook Auth       │  (x-webhook-secret)
-└─────────┬───────────┘
-          │
-          ▼
-┌─────────────────────┐
-│ Signal Normalizer   │
-└─────────┬───────────┘
-          │
-          ▼
-┌─────────────────────┐
-│ Validation          │  Symbol, TF, Score, Entry, SL, TP
-└─────────┬───────────┘
-          │
-          ▼
-┌─────────────────────┐
-│ Risk / Reward Calc  │  Min RR ≥ 1.5, Score ≥ 80
-└─────────┬───────────┘
-          │
-          ▼
-┌─────────────────────┐
-│ Signal Analyzer     │  Rule-based confidence & risk level
-└─────────┬───────────┘
-          │
-          ▼
-┌─────────────────────┐
-│ Decision Engine     │  ACCEPT / REJECT / WAIT
-└─────────┬───────────┘
-          │
-          ▼
-     PAPER ONLY
-  (Execution Disabled)
-```
-
-**Work200** is a separate offline Python package used for paper simulation, equity guard, and backtesting. It does **not** currently connect to the Node.js webhook server.
-
----
-
-## Quick Start
-
-### 1. Node.js Webhook Server
+## Quick start
 
 ```bash
-cp .env.example .env          # set TRADINGVIEW_SECRET
+git clone https://github.com/baodev-toolai/bao-ai-trading.git
+cd bao-ai-trading
 npm install
-node server.js
+
+# create local env (do not commit secrets)
+cp .env.example .env
+# set TRADINGVIEW_SECRET=...
+
+npm start
+# → http://localhost:3000
+# → GET  /api/health
+# → POST /api/signal
+# → POST /webhook  (header x-webhook-secret)
+
+node test/harness-smoke.js
 ```
 
-Health check: `GET /`  
-Webhook endpoint: `POST /webhook` (header `x-webhook-secret` required)
+## Architecture
 
-### 2. Work200 (Paper Core)
+See **[ARCHITECTURE.md](./ARCHITECTURE.md)** for full mapping to the product diagrams.
+
+```
+TradingView / Manual / API
+        ↓
+  Normalize + Validate
+        ↓
+  AI Harness (Planner → Context → Agents → Risk → Decision)
+        ↓
+  Paper Execution Engine
+        ↓
+  Audit + Session metrics
+```
+
+## Status by checklist stage
+
+| Stage | Focus | Status |
+|-------|--------|--------|
+| 1 Planning & Research | Instruments, context | Done |
+| 2 Development | Harness modules, bots | Done (rule + optional LLM) |
+| 3 Validation | Risk, paper demo | Done (paper) |
+| 4 Deploy & Monitor | API, audit, kill switch | Done (scaffold) |
+
+## Frontend
+
+React UI under `frontend/` (Vite). Currently demo/mock data with clear REVIEW_ONLY banners. API client scaffold: `frontend/src/api/client.ts`.
 
 ```bash
-cd work200
-python -m pip install -e ".[test]"
-python -m pytest -q tests
-python -m compileall -q crypto_bot
+cd frontend && npm install && npm run dev
 ```
 
-### 3. Frontend
+## Work200
 
-```bash
-cd frontend
-npm ci
-npm run dev
-```
+Isolated Python paper/backtest core — see `work200/README.md`. Not wired to live brokers.
 
----
+## Security
 
-## Safety Guarantees (Current)
+See [SECURITY.md](./SECURITY.md). Live trading disabled. Fail-closed risk. No secrets in git.
 
-- No live broker adapters
-- No automatic order sending to Exness / MT5 / any exchange
-- Work200 is strictly offline and SPOT long-only
-- Kill switch available in paper risk controls
-- CI does not execute any trades
+## License
 
-See [SECURITY.md](./SECURITY.md) for the full security policy.
-
----
-
-## Project Structure
-
-```
-bao-ai-trading/
-├── server.js                 # Express webhook server
-├── core/                     # Signal normalizer, analyzer, decision engine
-├── config/                   # Instrument definitions
-├── frontend/                 # React dashboard
-├── work200/                  # Python paper trading core (isolated)
-│   ├── crypto_bot/           # Risk, PaperBroker, EquityGuard, Backtest
-│   ├── profiles/             # Strategy profiles (reference only)
-│   ├── tests/                # Pytest suite
-│   └── evidence/             # Verification records
-└── .github/workflows/        # CI pipelines
-```
-
----
-
-## Roadmap (High Level)
-
-1. Unify Node.js signal pipeline with Work200 paper engine
-2. Add proper Evidence / Audit trail
-3. Integrate into **BaoXtra** multi-agent ecosystem
-4. Introduce Founder approval gates for any future live path
-5. Harden authentication (beyond shared webhook secret)
-
----
-
-## License & Ownership
-
-Private repository under **baodev-toolai**.  
-All rights reserved. Not open for public contribution without explicit permission.
+ISC
