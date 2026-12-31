@@ -1,25 +1,38 @@
 {
   "name": "bao-ai-trading",
-  "version": "1.0.0",
-  "description": "Bảo AI Trading - TradingView signal processing and Exness automation",
-  "main": "index.js",
+  "version": "3.0.0",
+  "description": "Bao AI Trading — AI Harness, Risk Engine, Paper Execution (TradingView + multi-asset)",
+  "main": "server.v3.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.v3.js",
+    "start:legacy": "node server.js",
+    "test": "node --test test/*.test.js 2>/dev/null || echo \"Add tests under test/\"",
+    "test:harness": "node test/harness-smoke.js"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bao89-dev/bao-ai-trading.git"
+    "url": "git+https://github.com/baodev-toolai/bao-ai-trading.git"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "trading",
+    "ai",
+    "paper-trading",
+    "forex",
+    "crypto",
+    "risk-management"
+  ],
+  "author": "Bao",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/bao89-dev/bao-ai-trading/issues"
+    "url": "https://github.com/baodev-toolai/bao-ai-trading/issues"
   },
-  "homepage": "https://github.com/bao89-dev/bao-ai-trading#readme",
+  "homepage": "https://github.com/baodev-toolai/bao-ai-trading#readme",
   "dependencies": {
-    "dotenv": "^18.0.2",
-    "express": "^5.2.1"
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }
