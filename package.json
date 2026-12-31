@@ -1,25 +1,27 @@
 {
   "name": "bao-ai-trading",
-  "version": "1.0.0",
-  "description": "Bảo AI Trading - TradingView signal processing and Exness automation",
-  "main": "index.js",
+  "version": "1.1.0",
+  "description": "Bảo AI Trading - TradingView signal processing and Exness automation (Paper-first)",
+  "main": "server.js",
   "scripts": {
+    "start": "node server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bao89-dev/bao-ai-trading.git"
+    "url": "git+https://github.com/baodev-toolai/bao-ai-trading.git"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": ["trading", "paper", "tradingview", "baoxtra"],
+  "author": "baodev-toolai",
   "license": "ISC",
   "type": "commonjs",
   "bugs": {
-    "url": "https://github.com/bao89-dev/bao-ai-trading/issues"
+    "url": "https://github.com/baodev-toolai/bao-ai-trading/issues"
   },
-  "homepage": "https://github.com/bao89-dev/bao-ai-trading#readme",
+  "homepage": "https://github.com/baodev-toolai/bao-ai-trading#readme",
   "dependencies": {
     "dotenv": "^18.0.2",
-    "express": "^5.2.1"
+    "express": "^5.2.1",
+    "uuid": "^11.0.3"
   }
 }
