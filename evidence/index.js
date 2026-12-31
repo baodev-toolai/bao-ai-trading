@@ -1,6 +1,7 @@
-const { EvidenceWriter, contentHash } = require("./writer");
+const { EvidenceWriter, contentHash, canonicalJson } = require("./writer");
 
 module.exports = {
   EvidenceWriter,
   contentHash,
+  canonicalJson,
 };
