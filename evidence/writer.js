@@ -1,24 +1,26 @@
 /**
- * Evidence Writer – Phase 1 (hardened)
+ * Evidence Writer – Phase 1 (JCS-oriented)
  *
- * Append-only JSONL evidence log for accepted / rejected / waiting signals.
- * Designed to be compatible with future BaoXtra Evidence Store (Ed25519 + chain).
+ * Append-only JSONL evidence log.
+ * content_hash aims for RFC 8785 compatibility:
+ *   - Prefer external `canonicalize` package when available
+ *   - Fallback to hardened internal canonicalJson
  *
- * content_hash uses deterministic canonical JSON (key-sorted, no whitespace)
- * similar to RFC 8785 JCS, then SHA-256.
- *
- * Format (one JSON object per line):
- * {
- *   evidence_id, product, type, status, timestamp, stage,
- *   signal, risk_reward, analysis, decision, errors, message,
- *   principal, content_hash
- * }
+ * Hash excludes: evidence_id, content_hash (and later signature)
  */
 
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { v4: uuidv4 } = require("uuid");
+
+// Optional RFC 8785 implementation
+let canonicalizeLib = null;
+try {
+  canonicalizeLib = require("canonicalize");
+} catch (_) {
+  // fallback will be used
+}
 
 const DEFAULT_DIR = path.join(process.cwd(), "evidence", "runtime");
 
@@ -29,22 +31,31 @@ function ensureDir(dir) {
 }
 
 /**
- * Produce a deterministic canonical JSON string.
- * - Object keys sorted at every level
- * - No extra whitespace
+ * Hardened internal canonical JSON (JCS-oriented fallback).
+ * - Recursive key sort
+ * - No whitespace
+ * - Reject NaN / Infinity
+ * - Normalize -0 → 0
+ * - Drop undefined object properties
  * - Arrays preserve order
- * - Compatible in spirit with RFC 8785 (JCS)
  */
-function canonicalJson(value) {
-  if (value === null) {
-    return "null";
-  }
+function canonicalJsonInternal(value) {
+  if (value === null) return "null";
 
   const t = typeof value;
 
-  if (t === "boolean" || t === "number") {
-    // JSON.stringify handles finite numbers & booleans correctly
-    return JSON.stringify(value);
+  if (t === "boolean") {
+    return value ? "true" : "false";
+  }
+
+  if (t === "number") {
+    if (!Number.isFinite(value)) {
+      throw new Error("JCS: NaN and Infinity are not allowed");
+    }
+    // Normalize -0 to 0 (ECMAScript / JCS behavior)
+    const n = Object.is(value, -0) ? 0 : value;
+    // JSON.stringify already follows ES Number.toString for finite numbers
+    return JSON.stringify(n);
   }
 
   if (t === "string") {
@@ -52,31 +63,52 @@ function canonicalJson(value) {
   }
 
   if (t !== "object") {
-    // undefined, function, symbol → treat as null for stability
-    return "null";
+    // undefined, function, symbol → not valid JSON values in strict mode
+    throw new Error("JCS: unsupported value type: " + t);
   }
 
   if (Array.isArray(value)) {
-    const items = value.map((item) => canonicalJson(item));
+    const items = value.map((item) => {
+      if (typeof item === "undefined") {
+        // JCS/JSON: undefined in array becomes null in stringify,
+        // but strict JCS often rejects. We map to null for stability.
+        return "null";
+      }
+      return canonicalJsonInternal(item);
+    });
     return "[" + items.join(",") + "]";
   }
 
-  // Plain object – sort keys
+  // Plain object – sort keys (UTF-16 code unit order via JS string compare)
   const keys = Object.keys(value).sort();
   const parts = [];
 
   for (const key of keys) {
     const v = value[key];
-    // Skip undefined so hash stays stable
-    if (typeof v === "undefined") continue;
-    parts.push(JSON.stringify(key) + ":" + canonicalJson(v));
+    if (typeof v === "undefined") continue; // drop undefined props
+    parts.push(JSON.stringify(key) + ":" + canonicalJsonInternal(v));
   }
 
   return "{" + parts.join(",") + "}";
 }
 
 /**
- * content_hash = "sha256:" + hex(SHA256(canonicalJson(obj)))
+ * Public canonical entry point.
+ * Uses `canonicalize` package if installed, otherwise internal fallback.
+ */
+function canonicalJson(value) {
+  if (typeof canonicalizeLib === "function") {
+    const out = canonicalizeLib(value);
+    if (typeof out !== "string") {
+      throw new Error("canonicalize package returned non-string");
+    }
+    return out;
+  }
+  return canonicalJsonInternal(value);
+}
+
+/**
+ * content_hash = "sha256:" + hex(SHA256(UTF-8 of canonical JSON))
  */
 function contentHash(obj) {
   const canonical = canonicalJson(obj);
@@ -85,11 +117,6 @@ function contentHash(obj) {
 }
 
 class EvidenceWriter {
-  /**
-   * @param {object} options
-   * @param {string} [options.dir] - directory to store evidence files
-   * @param {string} [options.product] - product name (default: bao-ai-trading)
-   */
   constructor(options = {}) {
     this.dir = options.dir || DEFAULT_DIR;
     this.product = options.product || "bao-ai-trading";
@@ -97,22 +124,13 @@ class EvidenceWriter {
   }
 
   _filePath() {
-    const day = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
+    const day = new Date().toISOString().slice(0, 10);
     return path.join(this.dir, `signals-${day}.jsonl`);
   }
 
-  /**
-   * Record a signal decision (accepted | rejected | waiting).
-   * Returns the full evidence record (including evidence_id + content_hash).
-   *
-   * content_hash is computed over the body **excluding**:
-   *   - evidence_id
-   *   - content_hash itself
-   * so the hash remains stable and can later be signed.
-   */
   recordSignalDecision({
     type = "SIGNAL_DECISION",
-    status, // accepted | rejected | waiting
+    status,
     signal,
     risk_reward,
     analysis,
@@ -143,7 +161,6 @@ class EvidenceWriter {
         : { id: "system", role: "SYSTEM" },
     };
 
-    // Hash source: everything except evidence_id and content_hash
     const hashSource = { ...body };
     delete hashSource.evidence_id;
 
@@ -160,4 +177,5 @@ module.exports = {
   EvidenceWriter,
   contentHash,
   canonicalJson,
+  canonicalJsonInternal,
 };

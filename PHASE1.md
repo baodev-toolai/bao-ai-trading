@@ -1,64 +1,48 @@
-# Phase 1 – Auth + Evidence Logging
+# Phase 1 – Auth + Evidence Logging (updated)
 
-**Date:** 2026-12-31  
 **Branch:** `feature/phase1-auth-evidence`
 
 ## What was added
 
-### 1. Auth (lightweight)
+### Auth
+- `auth/roles.js` – FOUNDER / DELEGATE / AGENT / SERVICE / SYSTEM + permissions
+- `auth/index.js` – principal helpers
 
-- `auth/roles.js` – Role & Permission definitions (FOUNDER, DELEGATE, AGENT, SERVICE, SYSTEM)
-- `auth/index.js` – Principal helpers + process principal bootstrap
+### Evidence
+- `evidence/writer.js` – JSONL append-only writer
+- `content_hash` via:
+  1. Preferred: npm package `canonicalize` (RFC 8785)
+  2. Fallback: hardened internal `canonicalJsonInternal`
+     - Recursive key sort
+     - Reject NaN / Infinity
+     - Normalize `-0` → `0`
+     - Drop `undefined` object properties
+- `evidence/verify_hash.js` – offline hash verifier
+- Runtime files: `evidence/runtime/signals-YYYY-MM-DD.jsonl`
 
-Aligned with BaoXtra Core principles:
-- Only FOUNDER can enable future live path or use kill switch
-- Agents cannot approve high-risk actions
+### Integration
+- `server.js` V2.1 records evidence on every decision path
+- Accept response includes `evidence_id` + `content_hash`
 
-### 2. Evidence Writer
+### Dependencies
+- `uuid`
+- `canonicalize` ^2.0.0 (RFC 8785)
 
-- `evidence/writer.js` – Append-only JSONL logger
-- Records every significant signal decision (accepted / rejected / waiting)
-- Each record contains:
-  - `evidence_id` (UUID)
-  - `content_hash` (sha256 of canonical body)
-  - signal, risk_reward, analysis, decision, principal, timestamp
-- Files stored under `evidence/runtime/signals-YYYY-MM-DD.jsonl`
+## Install & run
 
-### 3. Integration points (planned in server.js)
-
-Evidence is written at:
-- Signal accepted
-- Signal rejected (validation / RR / analysis / decision)
-- Signal waiting (score filter)
-
-### Usage example
-
-```js
-const { EvidenceWriter } = require("./evidence");
-const { getProcessPrincipal } = require("./auth");
-
-const writer = new EvidenceWriter();
-const principal = getProcessPrincipal();
-
-writer.recordSignalDecision({
-  status: "accepted",
-  signal: normalizedSignal,
-  risk_reward: riskReward,
-  analysis: analysisResult.analysis,
-  decision: decisionResult.decision,
-  principal,
-});
+```bash
+npm install
+# set TRADINGVIEW_SECRET in .env
+node server.js
 ```
 
-## Next steps (Phase 1.1 / Phase 2)
+Verify evidence later:
 
-1. Wire EvidenceWriter into all response paths inside `server.js`
-2. Add simple unit tests for auth + evidence
-3. Later: replace content_hash with full BaoXtra Ed25519 signed envelope
-4. Connect to Work200 paper engine
+```bash
+node evidence/verify_hash.js evidence/runtime/signals-YYYY-MM-DD.jsonl
+```
 
 ## Safety
-
-- Still PAPER / TEST mode only
-- No live execution paths added
-- Evidence is local JSONL (not yet chained or signed)
+- Still TEST / PAPER only
+- No live execution
+- Hash is JCS-oriented; full Ed25519 chain comes with BaoXtra Core integration

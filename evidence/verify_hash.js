@@ -1,8 +1,8 @@
 /**
- * Small utility to verify content_hash of an evidence record.
+ * Verify content_hash of evidence records (JSONL).
+ *
  * Usage:
- *   node evidence/verify_hash.js path/to/signals-YYYY-MM-DD.jsonl
- * or pipe a single JSON line.
+ *   node evidence/verify_hash.js evidence/runtime/signals-YYYY-MM-DD.jsonl
  */
 
 const fs = require("fs");
@@ -22,7 +22,13 @@ function verifyRecord(record) {
   delete hashSource.evidence_id;
   delete hashSource.content_hash;
 
-  const computed = contentHash(hashSource);
+  let computed;
+  try {
+    computed = contentHash(hashSource);
+  } catch (e) {
+    return { ok: false, error: e.message, evidence_id: record.evidence_id };
+  }
+
   const match = computed === stored;
 
   return {
@@ -39,6 +45,11 @@ function main() {
 
   if (!file) {
     console.error("Usage: node evidence/verify_hash.js <file.jsonl>");
+    process.exit(1);
+  }
+
+  if (!fs.existsSync(file)) {
+    console.error("File not found:", file);
     process.exit(1);
   }
 
@@ -64,9 +75,13 @@ function main() {
       console.log("OK", result.evidence_id, result.status);
     } else {
       failed++;
-      console.error("FAIL", result.evidence_id || "?", result.error || "hash mismatch");
-      console.error("  stored  :", result.stored);
-      console.error("  computed:", result.computed);
+      console.error(
+        "FAIL",
+        result.evidence_id || "?",
+        result.error || "hash mismatch"
+      );
+      if (result.stored) console.error("  stored  :", result.stored);
+      if (result.computed) console.error("  computed:", result.computed);
     }
   }
 
